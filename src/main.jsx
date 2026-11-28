@@ -159,23 +159,8 @@ function App(){
  </div>;
 }
 
- const [data,setData]=useState(read); const [tab,setTab]=useState('Agenda'); const [date,setDate]=useState(today());
- useEffect(()=>save(data),[data]);
- const update=(key,val)=>setData(d=>({...d,[key]:val}));
- const paid=data.debts.reduce((a,d)=>a+(d.paid||0),0);
- const owed=data.debts.reduce((a,d)=>a+d.due,0);
- const received=data.appointments.filter(a=>a.status==='done'&&a.payment==='paid').reduce((s,a)=>s+a.total,0)+paid;
- const nav=['Agenda','Clientes','Pendências','Serviços','Assinaturas','Pacotes','Financeiro'];
- return <div className="shell"><aside className="sidebar"><div className="brand"><span className="brand-mark">BS</span><div><b>BARBEARIA</b><strong>SANTOS</strong><small>GESTÃO</small></div></div><nav>{nav.map(n=><button className={tab===n?'active':''} onClick={()=>setTab(n)} key={n}><span className="navico">{({'Agenda':'▦','Clientes':'♙','Pendências':'◷','Serviços':'✂','Assinaturas':'♧','Pacotes':'▣','Financeiro':'R$'})[n]}</span>{n}</button>)}</nav><div className="sidefoot">PAINEL DO PROPRIETÁRIO<br/><span>Versão inicial • protótipo</span></div></aside>
- <main><header className="topbar"><div><div className="eyebrow">BARBEARIA SANTOS / PAINEL</div><h1>{tab}</h1></div><div className="today">{new Date(date+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long'})}</div></header>
- {tab==='Agenda'&&<Agenda data={data} setData={setData} date={date} setDate={setDate}/>}
- {tab==='Clientes'&&<Clients data={data} update={update}/>}
- {tab==='Pendências'&&<Debts data={data} update={update}/>}
- {tab==='Serviços'&&<Services data={data} update={update}/>}
- {tab==='Assinaturas'&&<Subscriptions data={data} update={update}/>}
- {tab==='Pacotes'&&<Packages data={data} update={update}/>}
- {tab==='Financeiro'&&<Finance data={data} owed={owed} received={received}/>}
- <footer>Barbearia Santos • Protótipo de desenvolvimento • Dados guardados neste navegador</footer></main></div>
+ 
+ 
 
 function Agenda({data,setData,date,setDate}){
  const cfg=data.schedule||{open:'08:00',close:'19:00',breakStart:'12:00',breakEnd:'13:00',days:[1,2,3,4,5,6]};
