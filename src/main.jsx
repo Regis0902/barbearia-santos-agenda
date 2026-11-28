@@ -19,7 +19,146 @@ function save(d){localStorage.setItem('bs_data',JSON.stringify(d))}
 const money=n=>Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 function minutes(t){return toMinutes(t)}
 function time(m){return toTime(m)}
+
 function App(){
+ const [data,setData]=useState(read);
+ const [tab,setTab]=useState('Agenda');
+ const [date,setDate]=useState(today());
+ const [session,setSession]=useState(null);
+ const [isOwner,setIsOwner]=useState(false);
+ const [loading,setLoading]=useState(true);
+ const [email,setEmail]=useState('');
+ const [password,setPassword]=useState('');
+ const [error,setError]=useState('');
+
+ useEffect(()=>{
+  let active=true;
+
+  async function checkOwner(currentSession){
+   if(!currentSession){
+    if(active){
+     setSession(null);
+     setIsOwner(false);
+     setLoading(false);
+    }
+    return;
+   }
+
+   const {data:owner,error}=await supabase.rpc('is_owner');
+
+   if(!active)return;
+
+   setSession(currentSession);
+   setIsOwner(!error && owner===true);
+   setError(error?'Não foi possível verificar o acesso de proprietário.':owner===true?'':'Este usuário não tem acesso de proprietário.');
+   setLoading(false);
+  }
+
+  supabase.auth.getSession().then(({data,error})=>{
+   if(error){
+    if(active){
+     setError(error.message);
+     setLoading(false);
+    }
+   }else{
+    checkOwner(data.session);
+   }
+  });
+
+  const {data:{subscription}}=supabase.auth.onAuthStateChange(
+   (_event,currentSession)=>{
+    checkOwner(currentSession);
+   }
+  );
+
+  return ()=>{
+   active=false;
+   subscription.unsubscribe();
+  };
+ },[]);
+
+ useEffect(()=>save(data),[data]);
+
+ const update=(key,val)=>setData(d=>({...d,[key]:val}));
+
+ async function login(e){
+  e.preventDefault();
+  setError('');
+
+  const {data:result,error}=await supabase.auth.signInWithPassword({
+   email:email.trim(),
+   password
+  });
+
+  if(error){
+   setError('Não foi possível entrar: '+error.message);
+   return;
+  }
+
+  const {data:owner,error:ownerError}=await supabase.rpc('is_owner');
+
+  if(ownerError || owner!==true){
+   await supabase.auth.signOut();
+   setError('Este usuário não tem permissão de proprietário.');
+   return;
+  }
+
+  setSession(result.session);
+  setIsOwner(true);
+ }
+
+ async function logout(){
+  await supabase.auth.signOut();
+  setSession(null);
+  setIsOwner(false);
+ }
+
+ if(loading){
+  return <div style={{padding:40,textAlign:'center'}}>Carregando acesso...</div>;
+ }
+
+ if(!session || !isOwner){
+  return <div style={{minHeight:'100vh',display:'grid',placeItems:'center',background:'#111',padding:20}}>
+   <form onSubmit={login} style={{background:'#fff',padding:28,borderRadius:16,width:'100%',maxWidth:380,boxSizing:'border-box'}}>
+    <h1 style={{textAlign:'center'}}>BARBEARIA SANTOS</h1>
+    <p style={{textAlign:'center'}}>Área exclusiva do proprietário</p>
+    <label style={{display:'block',marginTop:20}}>E-mail
+     <input type="email" required value={email} onChange={e=>setEmail(e.target.value)} style={{display:'block',width:'100%',padding:12,boxSizing:'border-box',marginTop:6}}/>
+    </label>
+    <label style={{display:'block',marginTop:14}}>Senha
+     <input type="password" required value={password} onChange={e=>setPassword(e.target.value)} style={{display:'block',width:'100%',padding:12,boxSizing:'border-box',marginTop:6}}/>
+    </label>
+    {error&&<p style={{color:'red',fontSize:14}}>{error}</p>}
+    <button type="submit" style={{width:'100%',padding:14,marginTop:20,background:'#b58a45',color:'#fff',border:0,borderRadius:8}}>Entrar</button>
+   </form>
+  </div>;
+ }
+
+ const paid=data.debts.reduce((a,d)=>a+(d.paid||0),0);
+ const owed=data.debts.reduce((a,d)=>a+d.due,0);
+ const received=data.appointments.filter(a=>a.status==='done'&&a.payment==='paid').reduce((s,a)=>s+a.total,0)+paid;
+ const nav=['Agenda','Clientes','Pendências','Serviços','Assinaturas','Pacotes','Financeiro'];
+
+ return <div className="shell">
+  <aside className="sidebar">
+   <div className="brand"><span className="brand-mark">BS</span><div><b>BARBEARIA</b><strong>SANTOS</strong><small>GESTÃO</small></div></div>
+   <nav>{nav.map(n=><button className={tab===n?'active':''} onClick={()=>setTab(n)} key={n}><span className="navico">{({'Agenda':'▦','Clientes':'♙','Pendências':'◷','Serviços':'✂','Assinaturas':'♧','Pacotes':'▣','Financeiro':'R$'})[n]}</span>{n}</button>)}</nav>
+   <div className="sidefoot">PAINEL DO PROPRIETÁRIO<br/><span>Versão inicial • protótipo</span><br/><button onClick={logout}>Sair da conta</button></div>
+  </aside>
+  <main>
+   <header className="topbar"><div><div className="eyebrow">BARBEARIA SANTOS / PAINEL</div><h1>{tab}</h1></div><div className="today">{new Date(date+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long'})}</div></header>
+   {tab==='Agenda'&&<Agenda data={data} setData={setData} date={date} setDate={setDate}/>}
+   {tab==='Clientes'&&<Clients data={data} update={update}/>}
+   {tab==='Pendências'&&<Debts data={data} update={update}/>}
+   {tab==='Serviços'&&<Services data={data} update={update}/>}
+   {tab==='Assinaturas'&&<Subscriptions data={data} update={update}/>}
+   {tab==='Pacotes'&&<Packages data={data} update={update}/>}
+   {tab==='Financeiro'&&<Finance data={data} owed={owed} received={received}/>}
+   <footer>Barbearia Santos • Protótipo de desenvolvimento • Dados guardados neste navegador</footer>
+  </main>
+ </div>;
+}
+
  const [data,setData]=useState(read); const [tab,setTab]=useState('Agenda'); const [date,setDate]=useState(today());
  useEffect(()=>save(data),[data]);
  const update=(key,val)=>setData(d=>({...d,[key]:val}));
