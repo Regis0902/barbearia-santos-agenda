@@ -176,6 +176,7 @@ function App(){
  {tab==='Pacotes'&&<Packages data={data} update={update}/>}
  {tab==='Financeiro'&&<Finance data={data} owed={owed} received={received}/>}
  <footer>Barbearia Santos • Protótipo de desenvolvimento • Dados guardados neste navegador</footer></main></div>
+
 function Agenda({data,setData,date,setDate}){
  const cfg=data.schedule||{open:'08:00',close:'19:00',breakStart:'12:00',breakEnd:'13:00',days:[1,2,3,4,5,6]};
  const [name,setName]=useState(''),[phone,setPhone]=useState(''),[services,setServices]=useState(data.services[0]?[data.services[0].id]:[]),[start,setStart]=useState('08:00');
