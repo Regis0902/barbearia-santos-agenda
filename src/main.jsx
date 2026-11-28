@@ -1,4 +1,5 @@
 import React, {useEffect, useMemo, useState} from 'react';
+import { supabase } from './supabase.js';
 import {createRoot} from 'react-dom/client';
 import './style.css';
 import {toMinutes, toTime, isSlotAvailable, findAvailableStarts} from './scheduler.js';
