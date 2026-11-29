@@ -192,7 +192,81 @@ function Agenda({data,setData,date,setDate}){
  <div className="avail"><b>Janelas livres para os serviços selecionados ({duration} min)</b><div className="chips">{suggestions.slice(0,24).map(x=><button className="slot" key={x} onClick={()=>setStart(x)}>{x}</button>)}{!suggestions.length&&<small className="helper">Selecione serviços para calcular horários disponíveis.</small>}</div></div><hr/><div className="rowfields"><label>Bloquear de<input type="time" value={blockStart} onChange={e=>setBlockStart(e.target.value)}/></label><label>Até<input type="time" value={blockEnd} onChange={e=>setBlockEnd(e.target.value)}/></label></div><div className="inlineform"><input value={blockReason} onChange={e=>setBlockReason(e.target.value)} placeholder="Motivo do bloqueio"/><button className="mini" onClick={addBlock}>Bloquear horário</button><button className="mini" onClick={toggleOff}>{dayOff?'Remover folga':'Marcar folga'}</button></div>{blocks.map(b=><div className="tableitem" key={b.id}><div><b>{b.start}–{b.end}</b><small>{b.reason}</small></div><button className="mini" onClick={()=>setData(d=>({...d,blocks:d.blocks.filter(x=>x.id!==b.id)}))}>Remover</button></div>)}</section>
  <section className="panel"><h2>Novo agendamento</h2><div className="form"><label>Cliente<input value={name} onChange={e=>setName(e.target.value)} placeholder="Nome do cliente"/></label><label>Telefone<input value={phone} onChange={e=>setPhone(e.target.value)} placeholder="(85) 9..."/></label><label>Serviços — pode escolher mais de um</label><div className="service-picks">{data.services.map(s=><label key={s.id}><input type="checkbox" checked={services.includes(s.id)} onChange={e=>setServices(e.target.checked?[...services,s.id]:services.filter(x=>x!==s.id))}/><span>{s.name}<small>{s.duration} min · {money(s.price)}</small></span></label>)}</div><div className="summaryline"><span>Duração total</span><b>{duration} min</b><span>Valor total</span><b>{money(total)}</b></div><label>Data<input type="date" value={date} onChange={e=>setDate(e.target.value)}/></label><label>Hora de início<select value={start} onChange={e=>setStart(e.target.value)}>{[...new Set([start,...suggestions])].sort((a,b)=>minutes(a)-minutes(b)).map(t=><option key={t} value={t}>{t} — termina {time(minutes(t)+duration)}</option>)}</select></label><button className="primary" onClick={add}>+ Confirmar agendamento</button><small className="helper">O sistema soma a duração dos serviços e impede sobreposição com atendimentos, intervalos e bloqueios.</small></div></section></div></>}
 function Stat({label,value}){return <div className="stat"><small>{label}</small><b>{value}</b></div>}
-function Clients({data,update}){const [n,setN]=useState(''),[p,setP]=useState('');return <section className="panel"><div className="panelhead"><h2>Cadastro de clientes</h2><span className="muted">{data.clients.length} cadastrados</span></div><div className="inlineform"><input placeholder="Nome" value={n} onChange={e=>setN(e.target.value)}/><input placeholder="Telefone" value={p} onChange={e=>setP(e.target.value)}/><button className="primary" onClick={()=>{if(!n.trim())return alert('Informe o nome.');update('clients',[...data.clients,{id:crypto.randomUUID(),name:n,phone:p,notes:''}]);setN('');setP('')}}>Adicionar cliente</button></div><div className="tablelist">{data.clients.map(c=><div className="tableitem" key={c.id}><div><b>{c.name}</b><small>{c.phone||'Sem telefone'}</small></div><span>{data.debts.filter(d=>d.phone===c.phone).reduce((s,d)=>s+d.due,0)>0?'Com pendência':'Regular'}</span></div>)}</div></section>}
+function Clients({data,update}) {
+  const [n,setN] = useState('');
+  const [carregando,setCarregando] = useState(false);
+
+  async function adicionarCliente() {
+    if (!n.trim()) {
+      alert('Informe o nome do cliente.');
+      return;
+    }
+
+    setCarregando(true);
+
+    const { data: clientId, error } = await supabase.rpc(
+      'cadastrar_cliente_manual',
+      { p_nome: n.trim() }
+    );
+
+    setCarregando(false);
+
+    if (error) {
+      alert('Erro ao cadastrar: ' + error.message);
+      return;
+    }
+
+    update('clients', [
+      ...data.clients,
+      {
+        id: clientId,
+        name: n.trim(),
+        phone: '',
+        notes: ''
+      }
+    ]);
+
+    setN('');
+    alert('Cliente cadastrado com sucesso!');
+  }
+
+  return (
+    <section className="panel">
+      <div className="panelhead">
+        <h2>Cadastro de clientes</h2>
+        <span className="muted">{data.clients.length} cadastrados</span>
+      </div>
+
+      <div className="inlineform">
+        <input
+          placeholder="Nome do cliente"
+          value={n}
+          onChange={e => setN(e.target.value)}
+        />
+
+        <button
+          className="primary"
+          onClick={adicionarCliente}
+          disabled={carregando}
+        >
+          {carregando ? 'Salvando...' : 'Adicionar cliente'}
+        </button>
+      </div>
+
+      <div className="tablelist">
+        {data.clients.map(c => (
+          <div className="tableitem" key={c.id}>
+            <div>
+              <b>{c.name}</b>
+              <small>Cadastro manual</small>
+            </div>
+            <span>Regular</span>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
 function Debts({data,update}){const [name,setName]=useState(''),[phone,setPhone]=useState(''),[desc,setDesc]=useState(''),[value,setValue]=useState(''),[day,setDay]=useState(today());const total=data.debts.reduce((s,d)=>s+d.due,0);function record(){if(!name.trim()||!value||Number(value)<=0)return alert('Preencha nome e valor válido.');update('debts',[...data.debts,{id:crypto.randomUUID(),clientName:name.trim(),phone,description:desc||'Serviço',date:day,due:Number(value),paid:0}]);update('clients',data.clients.some(c=>c.phone===phone)?data.clients:[...data.clients,{id:crypto.randomUUID(),name,phone,notes:''}]);setName('');setPhone('');setDesc('');setValue('');}
  function receive(d){const amount=Number(prompt(`Saldo atual ${money(d.due)}. Quanto recebeu agora?`));if(!amount||amount<=0)return;if(amount>d.due)return alert('Valor maior que o saldo pendente.');update('debts',data.debts.map(x=>x.id===d.id?{...x,due:x.due-amount,paid:x.paid+amount,payments:[...(x.payments||[]),{amount,date:today()}]}:x));}
  return <><div className="stats"><Stat label="Total em aberto" value={money(total)}/><Stat label="Dívidas em registros" value={data.debts.filter(d=>d.due>0).length}/><Stat label="Valores recebidos de dívidas" value={money(data.debts.reduce((s,d)=>s+(d.paid||0),0))}/></div><div className="grid2"><section className="panel"><h2>Quem está devendo</h2>{data.debts.length===0?<div className="empty">Nenhuma dívida registrada ainda.</div>:data.debts.slice().reverse().map(d=><div className="debtrow" key={d.id}><div><b>{d.clientName}</b><small>{d.description} · {new Date(d.date+'T12:00:00').toLocaleDateString('pt-BR')}</small>{d.phone&&<small>{d.phone}</small>}</div><div className="debtamount"><b className={d.due>0?'red':'green'}>{money(d.due)}</b><small>{d.due>0?'Saldo pendente':'Quitado'}</small></div>{d.due>0&&<button className="mini gold" onClick={()=>receive(d)}>Receber</button>}</div>)}</section><section className="panel"><h2>Registrar dívida</h2><div className="form"><label>Cliente<input value={name} onChange={e=>setName(e.target.value)} placeholder="Nome completo"/></label><label>Telefone<input value={phone} onChange={e=>setPhone(e.target.value)} placeholder="Telefone / WhatsApp"/></label><label>Serviço ou motivo<input value={desc} onChange={e=>setDesc(e.target.value)} placeholder="Ex.: corte degradê"/></label><div className="rowfields"><label>Valor em R$<input type="number" min="0" step="0.01" value={value} onChange={e=>setValue(e.target.value)} placeholder="32,00"/></label><label>Data<input type="date" value={day} onChange={e=>setDay(e.target.value)}/></label></div><button className="primary" onClick={record}>Registrar dívida</button><small className="helper">Recebimentos parciais são abatidos do saldo; a dívida fica no histórico após quitar.</small></div></section></div></>}
