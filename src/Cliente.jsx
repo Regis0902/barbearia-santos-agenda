@@ -73,18 +73,38 @@ export default function Cliente() {
   }
 
   if (logado) {
-    return (
-      <main style={estilo.fundo}>
-        <section style={estilo.cartao}>
-          <h1 style={estilo.titulo}>BARBEARIA SANTOS</h1>
-          <h2>Área do Cliente</h2>
-          <p>Seu acesso foi realizado com sucesso!</p>
-          <p>A próxima etapa será liberar seus agendamentos, remarcações e cancelamentos.</p>
-          <button style={estilo.botao} onClick={sair}>Sair da conta</button>
-        </section>
-      </main>
-    );
-  }
+  return (
+    <main style={estilo.fundo}>
+      <section style={estilo.cartao}>
+        <h1 style={estilo.titulo}>BARBEARIA SANTOS</h1>
+
+        <h2>Bem-vindo à sua área!</h2>
+
+        <p>Olá! Que bom ter você aqui.</p>
+
+        <button
+          style={estilo.botao}
+          onClick={() => setMensagem('Em breve você poderá escolher seu serviço e horário.')}
+        >
+          Agendar horário
+        </button>
+
+        <button
+          style={estilo.botaoSecundario}
+          onClick={() => setMensagem('Seus agendamentos aparecerão aqui.')}
+        >
+          Meus agendamentos
+        </button>
+
+        {mensagem && <p style={estilo.mensagem}>{mensagem}</p>}
+
+        <button style={estilo.botao} onClick={sair}>
+          Sair da conta
+        </button>
+      </section>
+    </main>
+  );
+}
 
   return (
     <main style={estilo.fundo}>
