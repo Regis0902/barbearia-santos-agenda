@@ -81,6 +81,31 @@ const [servicosCarregados,setServicosCarregados]=useState(false);
  },[]);
 
  useEffect(()=>save(data),[data]);
+ useEffect(()=>{
+  async function carregarServicos(){
+    const {data:servicos,error}=await supabase
+      .from('services')
+      .select('*')
+      .eq('active',true);
+
+    if(error){
+      console.error('Erro ao carregar serviços:',error);
+      return;
+    }
+
+    if(servicos){
+      update('services',servicos.map(s=>({
+        id:s.id,
+        name:s.name,
+        price:Number(s.price),
+        duration:Number(s.duration_minutes)
+      })));
+      setServicosCarregados(true);
+    }
+  }
+
+  carregarServicos();
+},[]);
 
  const update=(key,val)=>setData(d=>({...d,[key]:val}));
 
