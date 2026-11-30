@@ -194,6 +194,28 @@ function Agenda({data,setData,date,setDate}){
 function Stat({label,value}){return <div className="stat"><small>{label}</small><b>{value}</b></div>}
 function Clients({data,update}) {
   const [n,setN] = useState('');
+ useEffect(() => {
+  async function carregarClientes() {
+    const { data: clientes, error } = await supabase
+      .from('profiles')
+      .select('id, full_name, phone')
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      console.error('Erro ao carregar clientes:', error);
+      return;
+    }
+
+    update('clients', clientes.map(c => ({
+      id: c.id,
+      name: c.full_name,
+      phone: c.phone || '',
+      notes: ''
+    })));
+  }
+
+  carregarClientes();
+}, []);
   const [carregando,setCarregando] = useState(false);
 
   async function adicionarCliente() {
