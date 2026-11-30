@@ -321,7 +321,134 @@ function Debts({data,update}){const [name,setName]=useState(''),[phone,setPhone]
  function receive(d){const amount=Number(prompt(`Saldo atual ${money(d.due)}. Quanto recebeu agora?`));if(!amount||amount<=0)return;if(amount>d.due)return alert('Valor maior que o saldo pendente.');update('debts',data.debts.map(x=>x.id===d.id?{...x,due:x.due-amount,paid:x.paid+amount,payments:[...(x.payments||[]),{amount,date:today()}]}:x));}
  return <><div className="stats"><Stat label="Total em aberto" value={money(total)}/><Stat label="Dívidas em registros" value={data.debts.filter(d=>d.due>0).length}/><Stat label="Valores recebidos de dívidas" value={money(data.debts.reduce((s,d)=>s+(d.paid||0),0))}/></div><div className="grid2"><section className="panel"><h2>Quem está devendo</h2>{data.debts.length===0?<div className="empty">Nenhuma dívida registrada ainda.</div>:data.debts.slice().reverse().map(d=><div className="debtrow" key={d.id}><div><b>{d.clientName}</b><small>{d.description} · {new Date(d.date+'T12:00:00').toLocaleDateString('pt-BR')}</small>{d.phone&&<small>{d.phone}</small>}</div><div className="debtamount"><b className={d.due>0?'red':'green'}>{money(d.due)}</b><small>{d.due>0?'Saldo pendente':'Quitado'}</small></div>{d.due>0&&<button className="mini gold" onClick={()=>receive(d)}>Receber</button>}</div>)}</section><section className="panel"><h2>Registrar dívida</h2><div className="form"><label>Cliente<input value={name} onChange={e=>setName(e.target.value)} placeholder="Nome completo"/></label><label>Telefone<input value={phone} onChange={e=>setPhone(e.target.value)} placeholder="Telefone / WhatsApp"/></label><label>Serviço ou motivo<input value={desc} onChange={e=>setDesc(e.target.value)} placeholder="Ex.: corte degradê"/></label><div className="rowfields"><label>Valor em R$<input type="number" min="0" step="0.01" value={value} onChange={e=>setValue(e.target.value)} placeholder="32,00"/></label><label>Data<input type="date" value={day} onChange={e=>setDay(e.target.value)}/></label></div><button className="primary" onClick={record}>Registrar dívida</button><small className="helper">Recebimentos parciais são abatidos do saldo; a dívida fica no histórico após quitar.</small></div></section></div></>}
 
+
 function Services({data,update}){
+  const [n,setN]=useState('');
+  const [pr,setPr]=useState('');
+  const [du,setDu]=useState('');
+
+  async function salvarAlteracao(id,campo,valor){
+    const coluna = campo === 'duration' ? 'duration_minutes' : campo;
+
+    const {error}=await supabase
+      .from('services')
+      .update({[coluna]:Number(valor)})
+      .eq('id',id);
+
+    if(error){
+      alert('Erro ao salvar alteração: '+error.message);
+    }
+  }
+
+  async function criarServico(){
+    if(!n.trim()||!pr||!du){
+      alert('Preencha todos os campos.');
+      return;
+    }
+
+    const {data:novo,error}=await supabase
+      .from('services')
+      .insert({
+        name:n.trim(),
+        price:Number(pr),
+        duration_minutes:Number(du),
+        active:true
+      })
+      .select()
+      .single();
+
+    if(error){
+      alert('Erro ao criar serviço: '+error.message);
+      return;
+    }
+
+    update('services',[
+      ...data.services,
+      {
+        id:novo.id,
+        name:novo.name,
+        price:Number(novo.price),
+        duration:Number(novo.duration_minutes)
+      }
+    ]);
+
+    setN('');
+    setPr('');
+    setDu('');
+    alert('Serviço criado com sucesso!');
+  }
+
+  async function excluirServico(id,nome){
+    if(!window.confirm('Deseja realmente excluir o serviço '+nome+'?')) return;
+
+    const {error}=await supabase
+      .from('services')
+      .update({active:false})
+      .eq('id',id);
+
+    if(error){
+      alert('Erro ao excluir serviço: '+error.message);
+      return;
+    }
+
+    update('services',data.services.filter(s=>s.id!==id));
+    alert('Serviço excluído com sucesso!');
+  }
+
+  return (
+    <section className="panel">
+      <h2>Serviços e duração</h2>
+      <p className="muted">Edite os valores e tempos usados no cálculo dos horários.</p>
+
+      <div className="servicegrid">
+        {data.services.map(s=>(
+          <div className="servicecard" key={s.id}>
+            <b>{s.name}</b>
+            <div className="rowfields">
+              <label>
+                Preço (R$)
+                <input
+                  type="number"
+                  value={s.price}
+                  onChange={e=>update('services',data.services.map(x=>x.id===s.id?{...x,price:Number(e.target.value)}:x))}
+                  onBlur={e=>salvarAlteracao(s.id,'price',e.target.value)}
+                />
+              </label>
+
+              <label>
+                Duração (min)
+                <input
+                  type="number"
+                  value={s.duration}
+                  onChange={e=>update('services',data.services.map(x=>x.id===s.id?{...x,duration:Number(e.target.value)}:x))}
+                  onBlur={e=>salvarAlteracao(s.id,'duration',e.target.value)}
+                />
+              </label>
+            </div>
+
+            <button
+              type="button"
+              onClick={()=>excluirServico(s.id,s.name)}
+            >
+              Excluir
+            </button>
+          </div>
+        ))}
+      </div>
+
+      <hr/>
+      <h3>Adicionar serviço</h3>
+
+      <div className="inlineform">
+        <input placeholder="Nome do serviço" value={n} onChange={e=>setN(e.target.value)}/>
+        <input type="number" placeholder="Preço R$" value={pr} onChange={e=>setPr(e.target.value)}/>
+        <input type="number" placeholder="Duração min" value={du} onChange={e=>setDu(e.target.value)}/>
+        <button className="primary" onClick={criarServico}>Criar</button>
+      </div>
+    </section>
+  );
+}
+
   const [n,setN]=useState('');
   const [pr,setPr]=useState('');
   const [du,setDu]=useState('');
