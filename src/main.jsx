@@ -22,7 +22,9 @@ function minutes(t){return toMinutes(t)}
 function time(m){return toTime(m)}
 
 function App(){
+
  const [data,setData]=useState(read);
+const [servicosCarregados,setServicosCarregados]=useState(false);
  const [tab,setTab]=useState('Agenda');
  const [date,setDate]=useState(today());
  const [session,setSession]=useState(null);
